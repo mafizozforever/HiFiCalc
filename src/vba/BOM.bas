@@ -141,15 +141,15 @@ Private Function BuildComponentRows(ByVal components As Object) As Variant
     Dim keys As Variant
     keys = components.keys
 
-    Dim index As Long
+    Dim Index As Long
     Dim columnIndex As Long
     Dim part As Variant
-    For index = 0 To components.Count - 1
-        part = components(keys(index))
+    For Index = 0 To components.Count - 1
+        part = components(keys(Index))
         For columnIndex = 0 To 7
-            result(index + 1, columnIndex + 1) = part(columnIndex)
+            result(Index + 1, columnIndex + 1) = part(columnIndex)
         Next columnIndex
-    Next index
+    Next Index
 
     BuildComponentRows = result
 End Function
@@ -166,19 +166,19 @@ Private Function BuildWireRows(ByVal wireDiameters As Object) As Variant
     Dim keys As Variant
     keys = wireDiameters.keys
 
-    Dim index As Long
+    Dim Index As Long
     Dim wireData As Variant
-    For index = 0 To wireDiameters.Count - 1
-        wireData = wireDiameters(keys(index))
-        result(index + 1, 1) = "Провод эмалированный"
-        result(index + 1, 2) = wireData(0)
-        result(index + 1, 3) = "мм"
-        result(index + 1, 4) = "Общий метраж, м"
-        result(index + 1, 5) = Application.WorksheetFunction.Round(wireData(1), 1)
-        result(index + 1, 6) = wireData(0)
-        result(index + 1, 7) = vbNullString
-        result(index + 1, 8) = vbNullString
-    Next index
+    For Index = 0 To wireDiameters.Count - 1
+        wireData = wireDiameters(keys(Index))
+        result(Index + 1, 1) = "Провод эмалированный"
+        result(Index + 1, 2) = wireData(0)
+        result(Index + 1, 3) = "мм"
+        result(Index + 1, 4) = "Общий метраж, м"
+        result(Index + 1, 5) = Application.WorksheetFunction.Round(wireData(1), 1)
+        result(Index + 1, 6) = wireData(0)
+        result(Index + 1, 7) = vbNullString
+        result(Index + 1, 8) = vbNullString
+    Next Index
 
     BuildWireRows = result
 End Function

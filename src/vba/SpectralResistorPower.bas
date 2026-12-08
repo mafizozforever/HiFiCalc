@@ -12,11 +12,12 @@ Function CalcResistorPower(AmpPower As Double, FreqLow As Double, FreqHigh As Do
     End If
     
     ' 1. Вычисляем долю мощности для заданной полосы частот (СЧ, ВЧ или НЧ)
-    Dim K_low As Double, K_high As Double, K_band As Double
-    K_low = GetSpectralCoeff(FreqLow)
-    K_high = GetSpectralCoeff(FreqHigh)
-    K_band = K_high - K_low
-    If K_band < 0 Then K_band = 0
+    Dim K_band As Variant
+    K_band = GetSpectralBand(FreqLow, FreqHigh)
+    If Not IsNumeric(K_band) Then
+        CalcResistorPower = K_band
+        Exit Function
+    End If
     
     ' 2. Вычисляем мощность, выделяемую на последовательном резисторе R1
     Dim K_vol As Double
@@ -49,39 +50,22 @@ Function CalcResistorPower(AmpPower As Double, FreqLow As Double, FreqHigh As Do
 End Function
 
 ' Вспомогательная функция: линейная интерполяция спектрального коэффициента
-Private Function GetSpectralCoeff(Freq As Double) As Double
-    Dim Freqs As Variant
-    Dim Coeffs As Variant
-    Dim i As Integer
-    
-    ' Опорные точки частот (в Гц) и их кумулятивные коэффициенты
-    Freqs = Array(0, 100, 250, 400, 500, 800, 1000, 1500, 2000, 3000, 5000, 8000, 10000, 20000)
-    Coeffs = Array(0, 0.2, 0.4, 0.5, 0.55, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.97, 1)
-    
-    ' Обработка крайних значений
-    If Freq <= 0 Then
-        GetSpectralCoeff = 0
-        Exit Function
-    ElseIf Freq >= 20000 Then
-        GetSpectralCoeff = 1
-        Exit Function
-    End If
-    
-    ' Поиск диапазона и расчет пропорции
-    For i = 0 To UBound(Freqs) - 1
-        If Freq >= Freqs(i) And Freq <= Freqs(i + 1) Then
-            GetSpectralCoeff = Coeffs(i) + (Freq - Freqs(i)) * (Coeffs(i + 1) - Coeffs(i)) / (Freqs(i + 1) - Freqs(i))
-            Exit Function
-        End If
-    Next i
+Private Function GetSpectralBand(ByVal FreqLow As Double, ByVal FreqHigh As Double) As Variant
+    Application.Volatile
+    Dim Profile As Range
+    Set Profile = ThisWorkbook.Worksheets("Справочные таблицы").ListObjects("VchSpectrum").DataBodyRange
+    GetSpectralBand = SpectrumBandFraction(FreqLow, FreqHigh, Profile)
 End Function
 
-Function CalcRealTemp(FullTemp As Double, FreqLow As Double, FreqHigh As Double) As Double
-    Dim K_band As Double
+Function CalcRealTemp(FullTemp As Double, FreqLow As Double, FreqHigh As Double) As Variant
+    Dim K_band As Variant
     
     ' Вычисляем долю спектральной энергии
-    K_band = GetSpectralCoeff(FreqHigh) - GetSpectralCoeff(FreqLow)
-    If K_band < 0 Then K_band = 0
+    K_band = GetSpectralBand(FreqLow, FreqHigh)
+    If Not IsNumeric(K_band) Then
+        CalcRealTemp = K_band
+        Exit Function
+    End If
     
     ' Считаем температуру
     CalcRealTemp = 25 + (FullTemp - 25) * K_band
@@ -93,7 +77,7 @@ End Function
 
 Function CalcBscResistorPower(AmpPower As Double, FreqBSC As Double, FreqHigh As Double, ResistorValue As Double, SpeakerZ As Double) As Variant
     
-    Dim K_bsc As Double, K_high As Double, K_band As Double
+    Dim K_band As Variant
     Dim P_band As Double
     Dim P_resistor As Double
     
@@ -104,10 +88,11 @@ Function CalcBscResistorPower(AmpPower As Double, FreqBSC As Double, FreqHigh As
     End If
     
     ' 1. Вычисляем долю мощности для частот ВЫШЕ бафл-степа (от F_bsc до F_high)
-    K_bsc = GetSpectralCoeff(FreqBSC)
-    K_high = GetSpectralCoeff(FreqHigh)
-    K_band = K_high - K_bsc
-    If K_band < 0 Then K_band = 0
+    K_band = GetSpectralBand(FreqBSC, FreqHigh)
+    If Not IsNumeric(K_band) Then
+        CalcBscResistorPower = K_band
+        Exit Function
+    End If
     
     ' 2. Энергия, попадающая в этот частотный диапазон
     P_band = AmpPower * K_band
@@ -135,7 +120,7 @@ End Function
 Function CalcParallelResistorPower(AmpPower As Double, FilterType As String, TargetFreq As Double, FreqLow As Double, FreqHigh As Double, Optional Bandwidth As Double = 200) As Variant
     
     Dim P_resistor As Double
-    Dim K_low As Double, K_high As Double
+    Dim K_band As Variant
     Dim C_low As Double, C_high As Double
     Dim I_low As Double, I_high As Double
     
@@ -168,15 +153,18 @@ Function CalcParallelResistorPower(AmpPower As Double, FilterType As String, Tar
         P_resistor = 0
     Else
         ' Берем долю энергии из матрицы только для зоны наложения
-        K_low = GetSpectralCoeff(I_low)
-        K_high = GetSpectralCoeff(I_high)
+        K_band = GetSpectralBand(I_low, I_high)
+        If Not IsNumeric(K_band) Then
+            CalcParallelResistorPower = K_band
+            Exit Function
+        End If
         
         If UCase(Trim(FilterType)) = "ZOBEL" Or UCase(Trim(FilterType)) = "ЦОБЕЛЬ" Then
             ' В Цобеле ток делится пополам с динамиком
-            P_resistor = AmpPower * (K_high - K_low) * 0.5
+            P_resistor = AmpPower * K_band * 0.5
         Else
             ' Для Режектора берем всю энергию пересекающейся полосы
-            P_resistor = AmpPower * (K_high - K_low)
+            P_resistor = AmpPower * K_band
         End If
     End If
     

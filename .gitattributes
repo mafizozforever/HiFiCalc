@@ -1,5 +1,6 @@
 # Сохранять исходные байты рабочей книги и экспортов VBA.
 *.xlsm binary
+*.xlsx binary
 *.bas -text
 *.cls -text
 *.frm -text

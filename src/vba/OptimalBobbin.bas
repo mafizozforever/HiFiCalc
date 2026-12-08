@@ -2,7 +2,8 @@ Attribute VB_Name = "OptimalBobbin"
 Option Explicit
 
 Function OPTIMAL_BOBBIN(TargetL_mH As Variant, WireD_Cu As Variant, AmpPower As Variant, _
-                        Impedance As Variant, FreqLow As Variant, FreqHigh As Variant) As String
+                        Impedance As Variant, FreqLow As Variant, FreqHigh As Variant, _
+                        Optional ByVal UseSpectralWindow As Boolean = True) As String
     
     On Error GoTo ErrorHandler
     
@@ -93,8 +94,16 @@ Function OPTIMAL_BOBBIN(TargetL_mH As Variant, WireD_Cu As Variant, AmpPower As 
                     Dim T_max As Double
                     If TotalArea_m2 > 0 Then T_max = 25 + (HeatW / (TotalArea_m2 * 10)) Else T_max = 25
                     
-                    Dim T_spec As Double
-                    T_spec = CalcRealTemp(T_max, FL, FH)
+                    Dim T_spec As Variant
+                    If UseSpectralWindow Then
+                        T_spec = CalcRealTemp(T_max, FL, FH)
+                        If Not IsNumeric(T_spec) Then
+                            OPTIMAL_BOBBIN = CStr(T_spec)
+                            Exit Function
+                        End If
+                    Else
+                        T_spec = T_max
+                    End If
                     
                     ' Если не сгорит
                     If T_spec <= MAX_TEMP Then
@@ -223,5 +232,14 @@ Function CoilCalc(TargetL_mH As Double, WireD_Cu As Double, WireD_Ins As Double,
     CoilCalc = Array(N, TotalLength_m, Resistance, Thickness_mm)
 End Function
 
+
+
+
+Public Function OPTIMAL_BOBBIN_FROM_CURRENT(ByVal TargetL_mH As Variant, ByVal WireD_Cu As Variant, _
+                                           ByVal CurrentSquared As Double) As String
+    ' With impedance 1, the common optimizer uses I_rms^2 times winding DCR.
+    ' The spectrum is already included in CurrentSquared.
+    OPTIMAL_BOBBIN_FROM_CURRENT = OPTIMAL_BOBBIN(TargetL_mH, WireD_Cu, CurrentSquared, 1#, 0#, 0#, False)
+End Function
 
 
